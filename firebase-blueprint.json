@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Live dropshipping catalog product synchronized with CJ Dropshipping",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "cjPid": { "type": "string", "maxLength": 128 },
+        "cjVid": { "type": "string", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 240 },
+        "handle": { "type": "string", "maxLength": 240 },
+        "niche": { "type": "string", "maxLength": 64 },
+        "nicheLabel": { "type": "string", "maxLength": 64 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "supplierCost": { "type": "number" },
+        "retailPrice": { "type": "number" },
+        "dynamicPrice": { "type": "number" },
+        "minPriceFloor": { "type": "number" },
+        "maxPriceCeiling": { "type": "number" },
+        "stockLevel": { "type": "number" },
+        "marginPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "low_stock", "syncing", "delisted"] },
+        "description": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "supplierCost", "retailPrice", "dynamicPrice", "stockLevel", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Verified paid customer order routed to CJ Dropshipping fulfillment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "subtotal": { "type": "number" },
+        "total": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "paymentProvider": { "type": "string", "enum": ["stripe", "paypal"] },
+        "paymentReferenceId": { "type": "string", "maxLength": 200 },
+        "paymentStatus": { "type": "string", "enum": ["pending", "succeeded", "refunded", "failed"] },
+        "fulfillmentStatus": { "type": "string", "enum": ["awaiting_dispatch", "supplier_dispatched", "in_transit", "delivered", "failed"] },
+        "cjOrderId": { "type": "string", "maxLength": 128 },
+        "trackingNumber": { "type": "string", "maxLength": 128 },
+        "carrier": { "type": "string", "maxLength": 128 },
+        "vipClubEnrolled": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "customerEmail", "total", "paymentProvider", "paymentStatus", "fulfillmentStatus", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Meta Marketing API campaign synced with performance insights",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "metaCampaignId": { "type": "string", "maxLength": 128 },
+        "metaAdsetId": { "type": "string", "maxLength": 128 },
+        "metaAdId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 240 },
+        "platform": { "type": "string", "maxLength": 64 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 32 },
+        "dailyBudget": { "type": "number" },
+        "spendTotal": { "type": "number" },
+        "revenueTotal": { "type": "number" },
+        "roas": { "type": "number" },
+        "cpa": { "type": "number" },
+        "ctr": { "type": "number" },
+        "clicks": { "type": "number" },
+        "conversions": { "type": "number" },
+        "impressions": { "type": "number" },
+        "lastOptimizedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "platform", "status", "dailyBudget"]
+    },
+    "InventorySyncLog": {
+      "title": "InventorySyncLog",
+      "description": "Audit log of real CJ Dropshipping inventory synchronization runs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "sku": { "type": "string", "maxLength": 128 },
+        "productTitle": { "type": "string", "maxLength": 240 },
+        "supplierName": { "type": "string", "maxLength": 160 },
+        "previousStock": { "type": "number" },
+        "newStock": { "type": "number" },
+        "channelStatus": { "type": "string", "maxLength": 160 },
+        "syncLatencyMs": { "type": "number" },
+        "actionTaken": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "timestamp", "sku", "productTitle", "newStock", "actionTaken"]
+    },
+    "EmailMarketingTrigger": {
+      "title": "EmailMarketingTrigger",
+      "description": "Resend automated lifecycle email flow configuration and delivery metrics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "flowName": { "type": "string", "maxLength": 200 },
+        "triggerType": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "sentCount": { "type": "number" },
+        "revenueGenerated": { "type": "number" },
+        "subjectTemplate": { "type": "string", "maxLength": 240 },
+        "bodySnippet": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["id", "flowName", "triggerType", "status", "sentCount"]
+    },
+    "AbandonedCart": {
+      "title": "AbandonedCart",
+      "description": "Captured checkout email and cart snapshot for Resend recovery",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "cartTotal": { "type": "number" },
+        "recoverySent": { "type": "boolean" },
+        "recovered": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "customerEmail", "cartTotal", "recoverySent", "recovered"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Validated promotional discount codes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 32 },
+        "discountPercent": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "code", "discountPercent", "active"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Server-only cached API tokens and operational configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "entities/Product" },
+      "description": "Live storefront and merchant product catalog"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "entities/Order" },
+      "description": "Verified customer orders containing PII (server and admin only)"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "entities/AdCampaign" },
+      "description": "Live Meta Marketing API ad campaigns (admin only)"
+    },
+    "/syncLogs/{logId}": {
+      "schema": { "$ref": "entities/InventorySyncLog" },
+      "description": "CJ Dropshipping inventory sync logs (admin only)"
+    },
+    "/emailFlows/{flowId}": {
+      "schema": { "$ref": "entities/EmailMarketingTrigger" },
+      "description": "Resend automated lifecycle email flows (admin only)"
+    },
+    "/abandonedCarts/{cartId}": {
+      "schema": { "$ref": "entities/AbandonedCart" },
+      "description": "Checkout cart captures for email recovery"
+    },
+    "/promoCodes/{codeId}": {
+      "schema": { "$ref": "entities/PromoCode" },
+      "description": "Active discount codes (admin managed)"
+    },
+    "/system/{docId}": {
+      "schema": { "$ref": "entities/SystemConfig" },
+      "description": "Server-only cached credentials (locked from client access)"
+    }
+  }
+}

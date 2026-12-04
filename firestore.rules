@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'murnermitchell@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // 3. Entity Validation Helpers
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'title', 'supplierCost', 'retailPrice', 'dynamicPrice', 'stockLevel', 'status'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 240
+        && data.supplierCost is number && data.supplierCost >= 0
+        && data.retailPrice is number && data.retailPrice >= 0
+        && data.dynamicPrice is number && data.dynamicPrice >= 0
+        && data.stockLevel is number && data.stockLevel >= 0
+        && data.status in ['active', 'low_stock', 'syncing', 'delisted'];
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll(['id', 'name', 'platform', 'status', 'dailyBudget'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 240
+        && data.platform is string && data.platform.size() <= 64
+        && data.status is string && data.status.size() <= 32
+        && data.dailyBudget is number && data.dailyBudget >= 0;
+    }
+
+    function isValidSyncLog(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'sku', 'productTitle', 'newStock', 'actionTaken'])
+        && data.id is string && data.id.size() <= 128
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.sku is string && data.sku.size() <= 128
+        && data.productTitle is string && data.productTitle.size() <= 240
+        && data.newStock is number && data.newStock >= 0
+        && data.actionTaken is string && data.actionTaken.size() <= 500;
+    }
+
+    function isValidEmailFlow(data) {
+      return data.keys().hasAll(['id', 'flowName', 'triggerType', 'status', 'sentCount'])
+        && data.id is string && data.id.size() <= 128
+        && data.flowName is string && data.flowName.size() <= 200
+        && data.triggerType is string && data.triggerType.size() <= 64
+        && data.status in ['active', 'paused']
+        && data.sentCount is number && data.sentCount >= 0;
+    }
+
+    function isValidAbandonedCart(data) {
+      return data.keys().hasAll(['id', 'customerEmail', 'cartTotal', 'recoverySent', 'recovered'])
+        && data.keys().hasOnly(['id', 'customerEmail', 'customerName', 'cartTotal', 'itemsSummary', 'recoverySent', 'recovered', 'updatedAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.customerEmail is string && data.customerEmail.size() > 3 && data.customerEmail.size() <= 160
+        && data.cartTotal is number && data.cartTotal >= 0
+        && data.recoverySent is bool
+        && data.recovered is bool;
+    }
+
+    function isValidPromoCode(data) {
+      return data.keys().hasAll(['id', 'code', 'discountPercent', 'active'])
+        && data.keys().hasOnly(['id', 'code', 'discountPercent', 'active', 'createdAt'])
+        && data.id is string && data.id.size() <= 64
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 32
+        && data.discountPercent is number && data.discountPercent > 0 && data.discountPercent <= 90
+        && data.active is bool;
+    }
+
+    // 4. Collection Rules
+
+    // Public Storefront Products (no PII stored here)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create, update: if isVerifiedAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow delete: if isVerifiedAdmin() && isValidId(productId);
+    }
+
+    // Customer Orders (Contains PII - strictly server-written & admin-readable only)
+    match /orders/{orderId} {
+      allow get: if isVerifiedAdmin() && isValidId(orderId);
+      allow list: if isVerifiedAdmin();
+      allow create, update, delete: if isVerifiedAdmin() && isValidId(orderId);
+    }
+
+    // Meta Ad Campaigns (Admin only)
+    match /campaigns/{campaignId} {
+      allow get: if isVerifiedAdmin() && isValidId(campaignId);
+      allow list: if isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidId(campaignId) && isValidCampaign(incoming());
+      allow delete: if isVerifiedAdmin() && isValidId(campaignId);
+    }
+
+    // Inventory Sync Logs (Admin only)
+    match /syncLogs/{logId} {
+      allow get: if isVerifiedAdmin() && isValidId(logId);
+      allow list: if isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidId(logId) && isValidSyncLog(incoming());
+      allow delete: if isVerifiedAdmin() && isValidId(logId);
+    }
+
+    // Email Automation Flows (Admin only)
+    match /emailFlows/{flowId} {
+      allow get: if isVerifiedAdmin() && isValidId(flowId);
+      allow list: if isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidId(flowId) && isValidEmailFlow(incoming());
+      allow delete: if isVerifiedAdmin() && isValidId(flowId);
+    }
+
+    // Abandoned Carts (Public checkout capture create-only, admin read/manage)
+    match /abandonedCarts/{cartId} {
+      allow create: if isValidId(cartId) && isValidAbandonedCart(incoming()) && incoming().recoverySent == false && incoming().recovered == false;
+      allow get, list, update, delete: if isVerifiedAdmin();
+    }
+
+    // Promo Codes (Admin managed; checkout validates via server API)
+    match /promoCodes/{codeId} {
+      allow get, list: if isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidId(codeId) && isValidPromoCode(incoming());
+      allow delete: if isVerifiedAdmin() && isValidId(codeId);
+    }
+
+    // Server-Only System Tokens (CJ Dropshipping auth token cache)
+    match /system/{docId} {
+      allow read, write: if false;
+    }
+  }
+}
