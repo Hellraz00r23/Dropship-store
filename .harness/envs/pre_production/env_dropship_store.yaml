@@ -1,0 +1,6 @@
+environment:
+  name: env_dropship_store
+  identifier: env_dropship_store
+  description: ""
+  tags: {}
+  type: PreProduction
